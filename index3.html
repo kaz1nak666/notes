@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>kaz1nak задачи</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --ice: rgba(255, 255, 255, 0.8); }
+        body {
+            background: radial-gradient(circle at 50% 50%, #1a1a1f 0%, #050505 100%);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .font-syne { font-family: 'Syne', sans-serif; }
+        
+        .stars {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: url('https://www.transparenttextures.com/patterns/stardust.png');
+            opacity: 0.15; z-index: -1; pointer-events: none;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(20px);
+            border: 0.5px solid rgba(255, 255, 255, 0.1);
+            border-radius: 40px;
+            transition: all 0.5s cubic-bezier(0.1, 0.8, 0.2, 1);
+        }
+
+        .glass:hover {
+            border-color: rgba(255, 255, 255, 0.3);
+            box-shadow: 0 0 40px rgba(255, 255, 255, 0.05);
+        }
+
+        .ice-glow-progress {
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.6), 0 0 3px rgba(255, 255, 255, 1);
+        }
+
+        .modal-active { display: flex !important; animation: fadeIn 0.3s forwards; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 10px; }
+
+        .chain-line {
+            position: absolute; left: 16px; top: 10px; bottom: 0;
+            width: 1px; background: linear-gradient(to bottom, rgba(255,255,255,0.4), transparent);
+        }
+
+        .star-rating {
+            display: flex; gap: 8px; flex-direction: row-reverse; justify-content: flex-end;
+        }
+        .star-rating input { display: none; }
+        .star-rating label {
+            font-size: 30px; color: rgba(255,255,255,0.1); cursor: pointer; transition: all 0.3s ease;
+        }
+        .star-rating label:hover,
+        .star-rating label:hover ~ label,
+        .star-rating input:checked ~ label {
+            color: #FFD700; text-shadow: 0 0 15px rgba(255, 215, 0, 0.6);
+        }
+
+        .task-checkbox {
+            appearance: none; width: 14px; height: 14px;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 4px; cursor: pointer; position: relative; transition: all 0.3s;
+        }
+        .task-checkbox:checked {
+            background: white; border-color: white; box-shadow: 0 0 8px white;
+        }
+        .task-checkbox:checked::after {
+            content: '✓'; position: absolute; color: black;
+            font-size: 10px; font-weight: bold; left: 2px; top: -1px;
+        }
+
+        .photo-before { filter: grayscale(1); opacity: 0.6; border: 1px solid rgba(255,255,255,0.1); }
+        .photo-after { filter: none; opacity: 1; border: 2px solid white; box-shadow: 0 0 20px rgba(255,255,255,0.4); }
+        .preview-img { width: 100%; height: 160px; object-fit: cover; border-radius: 20px; }
+    </style>
+</head>
+<body class="p-4 md:p-12">
+    <div class="stars"></div>
+
+    <div class="max-w-6xl mx-auto mb-10 md:mb-16 flex flex-col md:flex-row justify-between items-center gap-6">
+        <div>
+            <h1 class="text-5xl md:text-7xl font-syne uppercase italic tracking-tighter text-center md:text-left">KAZ1NAK</h1>
+            <p class="text-[10px] text-white/40 tracking-[0.4em] uppercase font-bold mt-1 text-center md:text-left">Планировщик</p>
+        </div>
+        <div class="flex flex-wrap justify-center gap-4">
+            <button onclick="showView('current')" id="btnCurrent" class="glass px-6 py-3 text-[10px] uppercase font-bold tracking-widest border-white whitespace-nowrap text-white">Текущие задачи</button>
+            <button onclick="showView('history')" id="btnHistory" class="glass px-6 py-3 text-[10px] uppercase font-bold tracking-widest text-white/30 border-transparent whitespace-nowrap">История</button>
+            <div class="text-right glass px-6 py-3 hidden md:block">
+                <div id="time" class="text-xl font-light">00:00</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="currentView">
+        <div class="max-w-6xl mx-auto mb-10 text-center md:text-left">
+            <button onclick="openModal()" class="glass w-full md:w-auto px-12 py-5 font-syne text-xl uppercase italic border-white/20 hover:bg-white hover:text-black transition-all">
+                Создать задачу +
+            </button>
+        </div>
+        <div id="tasksContainer" class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-10 pb-20"></div>
+    </div>
+
+    <div id="historyView" class="hidden max-w-6xl mx-auto pb-20">
+        <h2 class="font-syne text-3xl italic uppercase mb-10 tracking-tighter text-center md:text-left">Архив выполненных</h2>
+        <div id="historyContainer" class="space-y-6"></div>
+    </div>
+
+    <div id="taskModal" class="fixed inset-0 bg-black/80 backdrop-blur-xl hidden z-50 justify-center items-center p-4">
+        <div class="glass max-w-lg w-full p-6 md:p-10 relative border-white/20">
+            <button onclick="closeModal()" class="absolute top-6 right-8 text-white/40 hover:text-white text-2xl">✕</button>
+            <h2 class="font-syne text-2xl md:text-3xl uppercase italic mb-8">Новая задача</h2>
+            
+            <div class="space-y-6">
+                <div>
+                    <label class="text-[10px] text-white/30 uppercase mb-2 block tracking-widest font-bold">Название</label>
+                    <input id="modalTitle" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-white/40 text-white" placeholder="Что нужно сделать?">
+                </div>
+                
+                <div>
+                    <label class="text-[10px] text-white/30 uppercase mb-2 block tracking-widest font-bold">Детали и шаги:</label>
+                    <div class="space-y-4">
+                        <textarea id="modalGoal" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none text-sm h-16 text-white" placeholder="Цель задачи..."></textarea>
+                        <textarea id="modalSteps" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none text-sm h-16 text-white" placeholder="Подзадачи (через запятую)"></textarea>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] text-white/30 uppercase mb-2 block tracking-widest font-bold">Дедлайн</label>
+                        <input type="date" id="modalDeadline" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-white/30 uppercase mb-2 block tracking-widest font-bold">Приоритет</label>
+                        <select id="modalPriority" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none text-white">
+                            <option value="low">Обычный</option>
+                            <option value="high">Срочно</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-[10px] text-white/30 uppercase mb-2 block tracking-widest font-bold">Фото ДО</label>
+                    <input type="file" id="modalPhotoBefore" accept="image/*" class="hidden" onchange="processImage(this, 'before')">
+                    <div onclick="document.getElementById('modalPhotoBefore').click()" class="w-full border-2 border-dashed border-white/10 rounded-2xl p-4 text-center cursor-pointer hover:bg-white/5 transition-all">
+                        <span id="beforeStatus" class="text-[10px] text-white/40 uppercase font-bold">Загрузить фото (любой вес)</span>
+                        <img id="beforePreview" class="hidden w-full h-32 object-cover rounded-xl mt-2">
+                    </div>
+                </div>
+
+                <button onclick="saveNode()" class="w-full bg-white text-black py-5 rounded-[30px] font-syne text-xl uppercase italic hover:opacity-90 transition-all active:scale-95">
+                    Создать задачу
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="chainModal" class="fixed inset-0 bg-black/80 backdrop-blur-xl hidden z-[70] justify-center items-center p-4">
+        <div class="glass max-w-sm w-full p-8 relative border-white/20">
+            <h2 class="font-syne text-xl uppercase italic mb-6 tracking-tighter">Добавить звено</h2>
+            <div class="space-y-4">
+                <input id="chainInput" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none text-white text-sm" placeholder="Новое действие...">
+                <div class="flex gap-3">
+                    <button onclick="confirmChain()" class="flex-1 bg-white text-black py-3 rounded-2xl font-bold text-[10px] uppercase tracking-widest hover:opacity-90">Добавить</button>
+                    <button onclick="closeChainModal()" class="px-6 py-3 rounded-2xl border border-white/10 text-[10px] uppercase tracking-widest hover:bg-white/5">Отмена</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="completeModal" class="fixed inset-0 bg-black/90 backdrop-blur-xl hidden z-[60] justify-center items-center p-4">
+        <div class="glass max-w-lg w-full p-6 md:p-10 border-white/20">
+            <h2 class="font-syne text-2xl md:text-3xl uppercase italic mb-2 text-center md:text-left">Завершение задачи</h2>
+            <p class="text-[10px] text-white/30 uppercase tracking-[0.2em] mb-8 text-center md:text-left">Как всё прошло?</p>
+            
+            <div class="space-y-6">
+                <div>
+                    <label class="text-[10px] text-white/30 uppercase mb-2 block tracking-widest font-bold">Оценка результата</label>
+                    <div class="star-rating">
+                        <input type="radio" name="rating" id="star5" value="5"><label for="star5">★</label>
+                        <input type="radio" name="rating" id="star4" value="4"><label for="star4">★</label>
+                        <input type="radio" name="rating" id="star3" value="3"><label for="star3">★</label>
+                        <input type="radio" name="rating" id="star2" value="2"><label for="star2">★</label>
+                        <input type="radio" name="rating" id="star1" value="1"><label for="star1">★</label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-[10px] text-white/30 uppercase mb-2 block tracking-widest font-bold">Фото ПОСЛЕ</label>
+                    <input type="file" id="modalPhotoAfter" accept="image/*" class="hidden" onchange="processImage(this, 'after')">
+                    <div onclick="document.getElementById('modalPhotoAfter').click()" class="w-full border-2 border-dashed border-white/10 rounded-2xl p-4 text-center cursor-pointer hover:bg-white/5 transition-all">
+                        <span id="afterStatus" class="text-[10px] text-white/40 uppercase font-bold">Загрузить результат</span>
+                        <img id="afterPreview" class="hidden w-full h-32 object-cover rounded-xl mt-2">
+                    </div>
+                </div>
+
+                <textarea id="analysisText" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none text-sm h-32 text-white" placeholder="Комментарий к итогу..."></textarea>
+                
+                <button id="finalCompleteBtn" class="w-full bg-white text-black py-5 rounded-[30px] font-syne text-xl uppercase italic">Завершить и сохранить</button>
+                <button onclick="document.getElementById('completeModal').classList.remove('modal-active')" class="w-full text-white/20 text-[10px] uppercase tracking-widest">Назад</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tasks = JSON.parse(localStorage.getItem('ice-cosmos-tasks')) || [];
+        let history = JSON.parse(localStorage.getItem('ice-cosmos-history')) || [];
+        let currentTaskId = null;
+        let chainTaskId = null;
+        let tempPhotoBefore = null;
+        let tempPhotoAfter = null;
+
+        function updateTime() {
+            const now = new Date();
+            const timeEl = document.getElementById('time');
+            if(timeEl) timeEl.innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        // ФУНКЦИЯ ДЛЯ ОБРАБОТКИ ФОТО ЛЮБОГО РАЗМЕРА
+        function processImage(input, type) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        // Сжимаем до разумных пределов, чтобы влезло в LocalStorage
+                        const canvas = document.createElement('canvas');
+                        const MAX_WIDTH = 800;
+                        const scaleSize = MAX_WIDTH / img.width;
+                        canvas.width = MAX_WIDTH;
+                        canvas.height = img.height * scaleSize;
+
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.7); // 70% качества вполне достаточно
+
+                        if (type === 'before') {
+                            tempPhotoBefore = dataUrl;
+                            document.getElementById('beforePreview').src = dataUrl;
+                            document.getElementById('beforePreview').classList.remove('hidden');
+                            document.getElementById('beforeStatus').classList.add('hidden');
+                        } else {
+                            tempPhotoAfter = dataUrl;
+                            document.getElementById('afterPreview').src = dataUrl;
+                            document.getElementById('afterPreview').classList.remove('hidden');
+                            document.getElementById('afterStatus').classList.add('hidden');
+                        }
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function openModal() { 
+            tempPhotoBefore = null;
+            document.getElementById('beforePreview').classList.add('hidden');
+            document.getElementById('beforeStatus').classList.remove('hidden');
+            document.getElementById('taskModal').classList.add('modal-active'); 
+        }
+        function closeModal() { document.getElementById('taskModal').classList.remove('modal-active'); }
+
+        function openChainModal(taskId) {
+            chainTaskId = taskId;
+            document.getElementById('chainModal').classList.add('modal-active');
+            document.getElementById('chainInput').focus();
+        }
+        function closeChainModal() {
+            document.getElementById('chainModal').classList.remove('modal-active');
+            document.getElementById('chainInput').value = '';
+            chainTaskId = null;
+        }
+        function confirmChain() {
+            const text = document.getElementById('chainInput').value;
+            if(!text) return;
+            const task = tasks.find(t => t.id === chainTaskId);
+            task.chains.push({ id: Date.now(), text, done: false });
+            saveAndRender();
+            closeChainModal();
+        }
+
+        function showView(view) {
+            document.getElementById('currentView').classList.toggle('hidden', view !== 'current');
+            document.getElementById('historyView').classList.toggle('hidden', view !== 'history');
+            document.getElementById('btnCurrent').style.borderColor = view === 'current' ? 'white' : 'transparent';
+            document.getElementById('btnHistory').style.borderColor = view === 'history' ? 'white' : 'transparent';
+            document.getElementById('btnCurrent').classList.toggle('text-white/30', view !== 'current');
+            document.getElementById('btnCurrent').classList.toggle('text-white', view === 'current');
+            document.getElementById('btnHistory').classList.toggle('text-white/30', view !== 'history');
+            document.getElementById('btnHistory').classList.toggle('text-white', view === 'history');
+            if(view === 'history') renderHistory();
+        }
+
+        function calculateTaskProgress(task) {
+            const totalItems = task.steps.length + task.chains.length;
+            if (totalItems === 0) return 0;
+            const completed = task.steps.filter(s => s.done).length + task.chains.filter(c => c.done).length;
+            return Math.round((completed / totalItems) * 100);
+        }
+
+        function saveNode() {
+            const title = document.getElementById('modalTitle').value;
+            const goal = document.getElementById('modalGoal').value;
+            const stepsText = document.getElementById('modalSteps').value;
+            const deadline = document.getElementById('modalDeadline').value;
+            const priority = document.getElementById('modalPriority').value;
+
+            if (!title || !deadline) return alert("Бро, впиши название и дату!");
+
+            const steps = stepsText.split(',').map(s => s.trim()).filter(s => s !== "");
+
+            const newNode = {
+                id: Date.now(),
+                title,
+                goal,
+                steps: steps.map(s => ({id: Math.random(), text: s, done: false})),
+                created: new Date().toISOString(),
+                deadline,
+                priority,
+                chains: [],
+                photoBefore: tempPhotoBefore
+            };
+
+            tasks.unshift(newNode);
+            saveAndRender();
+            closeModal();
+            document.getElementById('modalTitle').value = '';
+            document.getElementById('modalGoal').value = '';
+            document.getElementById('modalSteps').value = '';
+        }
+
+        function toggleStep(taskId, stepId) {
+            const task = tasks.find(t => t.id === taskId);
+            const step = task.steps.find(s => s.id === stepId);
+            step.done = !step.done;
+            saveAndRender();
+        }
+
+        function toggleChain(taskId, chainId) {
+            const task = tasks.find(t => t.id === taskId);
+            const chain = task.chains.find(c => c.id === chainId);
+            chain.done = !chain.done;
+            saveAndRender();
+        }
+
+        function openComplete(id) {
+            currentTaskId = id;
+            tempPhotoAfter = null;
+            document.getElementById('afterPreview').classList.add('hidden');
+            document.getElementById('afterStatus').classList.remove('hidden');
+            document.getElementById('completeModal').classList.add('modal-active');
+            document.getElementById('finalCompleteBtn').onclick = () => finishTask(id);
+        }
+
+        function finishTask(id) {
+            const analysis = document.getElementById('analysisText').value;
+            const rating = document.querySelector('input[name="rating"]:checked')?.value || 0;
+            const taskIdx = tasks.findIndex(t => t.id === id);
+            const task = tasks[taskIdx];
+
+            history.unshift({ 
+                ...task, 
+                completedAt: new Date().toISOString(), 
+                analysis, 
+                rating, 
+                status: "ВЫПОЛНЕНО",
+                photoAfter: tempPhotoAfter 
+            });
+            tasks.splice(taskIdx, 1);
+            
+            localStorage.setItem('ice-cosmos-history', JSON.stringify(history));
+            saveAndRender();
+            document.getElementById('completeModal').classList.remove('modal-active');
+            document.getElementById('analysisText').value = '';
+        }
+
+        function saveAndRender() {
+            localStorage.setItem('ice-cosmos-tasks', JSON.stringify(tasks));
+            renderTasks();
+        }
+
+        function renderTasks() {
+            const container = document.getElementById('tasksContainer');
+            container.innerHTML = '';
+
+            tasks.forEach(task => {
+                const progress = calculateTaskProgress(task);
+                const priorityClass = task.priority === 'high' ? 'border-red-500/30' : 'border-white/10';
+
+                const node = document.createElement('div');
+                node.className = `glass p-6 md:p-8 relative flex flex-col group ${priorityClass}`;
+                
+                node.innerHTML = `
+                    <div class="flex justify-between items-start mb-6">
+                        <span class="text-[9px] text-white/20 font-bold uppercase tracking-[0.3em]">ЗАДАЧА: ${task.id.toString().slice(-4)}</span>
+                        <button onclick="openComplete(${task.id})" class="text-[9px] bg-white text-black px-4 py-1.5 rounded-full font-bold uppercase hover:scale-105 transition-all">Завершить</button>
+                    </div>
+
+                    <div class="mb-6">
+                        <h3 class="text-2xl font-syne uppercase italic mb-3 pr-4">${task.title}</h3>
+                        
+                        ${task.photoBefore ? `
+                            <div class="relative mb-4">
+                                <img src="${task.photoBefore}" class="preview-img photo-before">
+                                <div class="absolute bottom-2 left-2 text-[8px] bg-black/40 px-2 py-1 rounded-lg uppercase tracking-widest font-bold">ДО</div>
+                            </div>
+                        ` : ''}
+
+                        <p class="text-white/40 text-[11px] leading-relaxed italic mb-6">" ${task.goal || 'Описание отсутствует'} "</p>
+                        
+                        <div class="relative pl-8 space-y-4">
+                            <div class="chain-line"></div>
+                            ${task.steps.map(step => `
+                                <div class="flex items-center gap-3 relative cursor-pointer" onclick="toggleStep(${task.id}, ${step.id})">
+                                    <input type="checkbox" class="task-checkbox z-10" ${step.done ? 'checked' : ''} onchange="toggleStep(${task.id}, ${step.id})">
+                                    <span class="text-[10px] uppercase tracking-widest ${step.done ? 'line-through text-white/20' : 'text-white/60'} transition-all">${step.text}</span>
+                                </div>
+                            `).join('')}
+                            ${task.chains.map(c => `
+                                <div class="flex items-center gap-3 relative cursor-pointer" onclick="toggleChain(${task.id}, ${c.id})">
+                                    <input type="checkbox" class="task-checkbox z-10" ${c.done ? 'checked' : ''} onchange="toggleChain(${task.id}, ${c.id})">
+                                    <span class="text-[10px] uppercase tracking-widest font-bold ${c.done ? 'line-through text-white/20' : 'text-white'} transition-all">${c.text}</span>
+                                </div>
+                            `).join('')}
+                            <button onclick="openChainModal(${task.id})" class="flex items-center gap-3 group/btn pt-2">
+                                <div class="w-6 h-6 rounded-full border border-dashed border-white/20 flex items-center justify-center text-xs group-hover/btn:border-white transition-all">+</div>
+                                <span class="text-[9px] text-white/20 uppercase font-bold group-hover/btn:text-white">Добавить звено</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-auto pt-6 border-t border-white/5">
+                        <div class="flex justify-between items-end mb-3">
+                            <span class="text-[9px] uppercase tracking-widest text-white/30 italic">Прогресс</span>
+                            <span class="text-[10px] font-syne text-white">${progress}%</span>
+                        </div>
+                        <div class="w-full h-[2px] bg-white/5 rounded-full overflow-hidden">
+                            <div class="h-full bg-white ice-glow-progress transition-all duration-500" style="width: ${progress}%"></div>
+                        </div>
+                        <div class="mt-4 text-[9px] text-white/20 uppercase tracking-[0.2em] flex justify-between">
+                            <span>Срок: ${new Date(task.deadline).toLocaleDateString()}</span>
+                            ${task.priority === 'high' ? '<span class="text-red-500 font-bold uppercase">СРОЧНО</span>' : ''}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(node);
+            });
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('historyContainer');
+            container.innerHTML = '';
+            history.forEach(h => {
+                const stars = "★".repeat(h.rating) + "☆".repeat(5 - h.rating);
+                
+                const item = document.createElement('div');
+                item.className = 'glass p-6 md:p-8 flex flex-col border-white/5 opacity-80';
+                item.innerHTML = `
+                    <div class="flex flex-col md:flex-row justify-between gap-6 mb-6">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-4 mb-3">
+                                <span class="text-[10px] font-bold text-green-400 border border-green-400 px-2 py-0.5 rounded tracking-widest uppercase">${h.status}</span>
+                                <h4 class="text-xl font-syne uppercase italic">${h.title}</h4>
+                            </div>
+                            <div class="text-[18px] text-yellow-500 mb-4 tracking-widest">${stars}</div>
+                            <p class="text-white/40 text-xs italic leading-relaxed">" ${h.analysis || 'Без отчета.'} "</p>
+                        </div>
+                        <div class="text-[10px] text-white/20 uppercase tracking-widest text-right flex flex-col justify-end">
+                            <div>Старт: ${new Date(h.created).toLocaleDateString()}</div>
+                            <div>Финиш: ${new Date(h.completedAt).toLocaleDateString()}</div>
+                        </div>
+                    </div>
+                    
+                    ${(h.photoBefore || h.photoAfter) ? `
+                        <div class="grid grid-cols-2 gap-4 mt-4">
+                            ${h.photoBefore ? `
+                                <div class="relative">
+                                    <img src="${h.photoBefore}" class="preview-img photo-before h-40">
+                                    <div class="absolute bottom-2 left-2 text-[8px] bg-black/40 px-2 py-1 rounded-lg font-bold">БЫЛО</div>
+                                </div>
+                            ` : '<div class="preview-img border border-white/5 bg-white/5 flex items-center justify-center text-[10px] text-white/20 h-40 rounded-2xl">Нет фото ДО</div>'}
+                            
+                            ${h.photoAfter ? `
+                                <div class="relative">
+                                    <img src="${h.photoAfter}" class="preview-img photo-after h-40">
+                                    <div class="absolute bottom-2 left-2 text-[8px] bg-white/60 px-2 py-1 rounded-lg font-bold">СТАЛО</div>
+                                </div>
+                            ` : '<div class="preview-img border border-white/5 bg-white/5 flex items-center justify-center text-[10px] text-white/20 h-40 rounded-2xl">Нет фото ПОСЛЕ</div>'}
+                        </div>
+                    ` : ''}
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        renderTasks();
+    </script>
+</body>
+</html>
