@@ -2,8 +2,17 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>kaz1nak задачи</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="KAZ1NAK">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#050505">
+    
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/12105/12105429.png">
+
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
     <style>
@@ -14,6 +23,9 @@
             font-family: 'Inter', sans-serif;
             min-height: 100vh;
             overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
         }
         .font-syne { font-family: 'Syne', sans-serif; }
         
@@ -81,9 +93,11 @@
         .photo-before { filter: grayscale(1); opacity: 0.6; border: 1px solid rgba(255,255,255,0.1); }
         .photo-after { filter: none; opacity: 1; border: 2px solid white; box-shadow: 0 0 20px rgba(255,255,255,0.4); }
         .preview-img { width: 100%; height: 160px; object-fit: cover; border-radius: 20px; }
+        
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
     </style>
 </head>
-<body class="p-4 md:p-12">
+<body class="p-4 md:p-12 safe-bottom">
     <div class="stars"></div>
 
     <div class="max-w-6xl mx-auto mb-10 md:mb-16 flex flex-col md:flex-row justify-between items-center gap-6">
@@ -226,25 +240,20 @@
         setInterval(updateTime, 1000);
         updateTime();
 
-        // ФУНКЦИЯ ДЛЯ ОБРАБОТКИ ФОТО ЛЮБОГО РАЗМЕРА
         function processImage(input, type) {
             if (input.files && input.files[0]) {
                 const reader = new FileReader();
                 reader.onload = function(e) {
                     const img = new Image();
                     img.onload = function() {
-                        // Сжимаем до разумных пределов, чтобы влезло в LocalStorage
                         const canvas = document.createElement('canvas');
                         const MAX_WIDTH = 800;
                         const scaleSize = MAX_WIDTH / img.width;
                         canvas.width = MAX_WIDTH;
                         canvas.height = img.height * scaleSize;
-
                         const ctx = canvas.getContext('2d');
                         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                        
-                        const dataUrl = canvas.toDataURL('image/jpeg', 0.7); // 70% качества вполне достаточно
-
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
                         if (type === 'before') {
                             tempPhotoBefore = dataUrl;
                             document.getElementById('beforePreview').src = dataUrl;
@@ -315,11 +324,8 @@
             const stepsText = document.getElementById('modalSteps').value;
             const deadline = document.getElementById('modalDeadline').value;
             const priority = document.getElementById('modalPriority').value;
-
             if (!title || !deadline) return alert("Бро, впиши название и дату!");
-
             const steps = stepsText.split(',').map(s => s.trim()).filter(s => s !== "");
-
             const newNode = {
                 id: Date.now(),
                 title,
@@ -331,7 +337,6 @@
                 chains: [],
                 photoBefore: tempPhotoBefore
             };
-
             tasks.unshift(newNode);
             saveAndRender();
             closeModal();
@@ -368,7 +373,6 @@
             const rating = document.querySelector('input[name="rating"]:checked')?.value || 0;
             const taskIdx = tasks.findIndex(t => t.id === id);
             const task = tasks[taskIdx];
-
             history.unshift({ 
                 ...task, 
                 completedAt: new Date().toISOString(), 
@@ -378,7 +382,6 @@
                 photoAfter: tempPhotoAfter 
             });
             tasks.splice(taskIdx, 1);
-            
             localStorage.setItem('ice-cosmos-history', JSON.stringify(history));
             saveAndRender();
             document.getElementById('completeModal').classList.remove('modal-active');
@@ -393,32 +396,25 @@
         function renderTasks() {
             const container = document.getElementById('tasksContainer');
             container.innerHTML = '';
-
             tasks.forEach(task => {
                 const progress = calculateTaskProgress(task);
                 const priorityClass = task.priority === 'high' ? 'border-red-500/30' : 'border-white/10';
-
                 const node = document.createElement('div');
                 node.className = `glass p-6 md:p-8 relative flex flex-col group ${priorityClass}`;
-                
                 node.innerHTML = `
                     <div class="flex justify-between items-start mb-6">
                         <span class="text-[9px] text-white/20 font-bold uppercase tracking-[0.3em]">ЗАДАЧА: ${task.id.toString().slice(-4)}</span>
                         <button onclick="openComplete(${task.id})" class="text-[9px] bg-white text-black px-4 py-1.5 rounded-full font-bold uppercase hover:scale-105 transition-all">Завершить</button>
                     </div>
-
                     <div class="mb-6">
                         <h3 class="text-2xl font-syne uppercase italic mb-3 pr-4">${task.title}</h3>
-                        
                         ${task.photoBefore ? `
                             <div class="relative mb-4">
                                 <img src="${task.photoBefore}" class="preview-img photo-before">
                                 <div class="absolute bottom-2 left-2 text-[8px] bg-black/40 px-2 py-1 rounded-lg uppercase tracking-widest font-bold">ДО</div>
                             </div>
                         ` : ''}
-
                         <p class="text-white/40 text-[11px] leading-relaxed italic mb-6">" ${task.goal || 'Описание отсутствует'} "</p>
-                        
                         <div class="relative pl-8 space-y-4">
                             <div class="chain-line"></div>
                             ${task.steps.map(step => `
@@ -439,7 +435,6 @@
                             </button>
                         </div>
                     </div>
-
                     <div class="mt-auto pt-6 border-t border-white/5">
                         <div class="flex justify-between items-end mb-3">
                             <span class="text-[9px] uppercase tracking-widest text-white/30 italic">Прогресс</span>
@@ -463,7 +458,6 @@
             container.innerHTML = '';
             history.forEach(h => {
                 const stars = "★".repeat(h.rating) + "☆".repeat(5 - h.rating);
-                
                 const item = document.createElement('div');
                 item.className = 'glass p-6 md:p-8 flex flex-col border-white/5 opacity-80';
                 item.innerHTML = `
@@ -481,22 +475,10 @@
                             <div>Финиш: ${new Date(h.completedAt).toLocaleDateString()}</div>
                         </div>
                     </div>
-                    
                     ${(h.photoBefore || h.photoAfter) ? `
                         <div class="grid grid-cols-2 gap-4 mt-4">
-                            ${h.photoBefore ? `
-                                <div class="relative">
-                                    <img src="${h.photoBefore}" class="preview-img photo-before h-40">
-                                    <div class="absolute bottom-2 left-2 text-[8px] bg-black/40 px-2 py-1 rounded-lg font-bold">БЫЛО</div>
-                                </div>
-                            ` : '<div class="preview-img border border-white/5 bg-white/5 flex items-center justify-center text-[10px] text-white/20 h-40 rounded-2xl">Нет фото ДО</div>'}
-                            
-                            ${h.photoAfter ? `
-                                <div class="relative">
-                                    <img src="${h.photoAfter}" class="preview-img photo-after h-40">
-                                    <div class="absolute bottom-2 left-2 text-[8px] bg-white/60 px-2 py-1 rounded-lg font-bold">СТАЛО</div>
-                                </div>
-                            ` : '<div class="preview-img border border-white/5 bg-white/5 flex items-center justify-center text-[10px] text-white/20 h-40 rounded-2xl">Нет фото ПОСЛЕ</div>'}
+                            ${h.photoBefore ? `<div class="relative"><img src="${h.photoBefore}" class="preview-img photo-before h-40"><div class="absolute bottom-2 left-2 text-[8px] bg-black/40 px-2 py-1 rounded-lg font-bold">БЫЛО</div></div>` : '<div class="preview-img border border-white/5 bg-white/5 flex items-center justify-center text-[10px] text-white/20 h-40 rounded-2xl">Нет фото ДО</div>'}
+                            ${h.photoAfter ? `<div class="relative"><img src="${h.photoAfter}" class="preview-img photo-after h-40"><div class="absolute bottom-2 left-2 text-[8px] bg-white/60 px-2 py-1 rounded-lg font-bold">СТАЛО</div></div>` : '<div class="preview-img border border-white/5 bg-white/5 flex items-center justify-center text-[10px] text-white/20 h-40 rounded-2xl">Нет фото ПОСЛЕ</div>'}
                         </div>
                     ` : ''}
                 `;
